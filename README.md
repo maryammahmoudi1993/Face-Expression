@@ -1,44 +1,126 @@
-# Face Expression Classification
-This code is designed to train a neural network model to classify facial expressions using the FER2013 dataset. The dataset contains 48x48 pixel grayscale images of faces, with seven different expressions: angry, disgust, fear, happy, sad, surprise, and neutral.
+# Face expressions: from a 2022 CNN to a tested Grad-CAM
 
-# By: Maryam Mahmoudi
-Date: 26 Nov 2022
+> **What this repository shows.** In 2022 I wrote one script to classify facial expressions (FER2013, 7 classes). It never ran its face detection, used the test set as validation set and cannot run on today's Keras without surprises.
+> Here the idea is rebuilt as a path: **a fair comparison of the 2022 network with a modern one (notebook 01), then Grad-CAM, with three checks that test whether the heat maps can be trusted (notebook 02).**
+>
+> **Important:** FER2013 could not be used (it cannot be downloaded in my environment and I could not verify that I may redistribute it). All experiments use **synthetic cartoon faces drawn by code**, so **no number here says how well a model recognises expressions on real faces.** What they test is *method*.
 
-The code is divided into two main parts:
+[![Open notebook 01 in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/maryammahmoudi1993/Face-Expression/blob/main/notebooks/01_synthetic_faces_and_an_honest_comparison.ipynb)
+[![Open notebook 02 in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/maryammahmoudi1993/Face-Expression/blob/main/notebooks/02_gradcam_what_does_the_network_look_at.ipynb)
 
-# Loading and preprocessing the data: 
-This is done using the load_data function, which loads the images, resizes them, normalizes their pixel values, and applies face detection using the MTCNN library. The resulting images and labels are returned as x_train, y_train, x_test, and y_test.
-# Defining and training the neural network model: 
-This is done using the network function, which defines a simple CNN architecture using Keras, and the fit function, which trains the model using the training data and evaluates it on the test data. The resulting model is saved as face_detection.h5.
-The code also includes a data augmentation step using the "tf.keras.preprocessing.image.ImageDataGenerator" class, which applies various transformations to the images to increase the size of the training dataset and reduce overfitting.
+> **Status: in progress.** Notebooks 01 and 02 are ready. Training and explaining on the real data is left to anyone who gets FER2013 from its source (see [`data/README.md`](data/README.md)).
 
-Finally, the code includes a function called show_results that plots the accuracy and loss curves for the training and validation datasets during training.
+**Part of one computer-vision story** with the sibling project [Smile_detection_deep_VGG16](https://github.com/maryammahmoudi1993/Smile_detection_deep_VGG16): smiling or not is the two-class special case of this problem; there the lesson is an honest split and transfer learning with VGG16, here it is a fair comparison and testing an explanation.
 
-# Requirements
-To run the code, you need to have the following libraries installed: 
-os, mtcnn, sklearn, tensorflow, cv2, numpy, matplotlib. 
-You also need to download the FER2013 dataset and place it in a directory called FER2013 in the same directory as the code. The directory structure should be as follows:
-# Dataset: 
-FER2013
-|-- train
-|   |-- angry
-|   |-- disgust
-|   |-- fear
-|   |-- happy
-|   |-- neutral
-|   |-- sad
-|   |-- surprise
-|-- test
-|   |-- angry
-|   |-- disgust
-|   |-- fear
-|   |-- happy
-|   |-- neutral
-|   |-- sad
-|   |-- surprise
-|-- README
-|-- fer2013.bib
-|-- fer2013.csv
+## Who this is for
 
-# Note 
-the code sets the TensorFlow log level to 3 to suppress warning messages. If you want to see the messages, you can remove the line os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3".
+Students who know what a convolutional network and accuracy are and want to see how to compare two models fairly and how to test a heat map instead of trusting it. Time: about 15 minutes for each notebook on a laptop CPU.
+
+## What you will learn
+
+- How to compare two networks fairly: independent train, validation and test sets, accuracy with a 95% interval, a paired bootstrap, the confusion matrix. (01)
+- What Grad-CAM is (feature maps, average gradient as weight, ReLU) with every symbol explained, and how to implement it in about twenty lines. (02)
+- How to **test an explanation**: does it point at the right place, does it change when the trained weights are destroyed, does hiding the region change the answer? (02)
+
+## The pipeline in one picture
+
+<p align="center">
+  <img src="assets/02_gradcam_idea.png" alt="Four boxes in a row: feature maps of the last convolution, average gradient per map as its weight, weighted sum of the maps, positive part enlarged to the picture size" width="760"><br>
+  <em>The four steps of Grad-CAM (notebook 02).</em>
+</p>
+
+## How to run
+
+```bash
+git clone https://github.com/maryammahmoudi1993/Face-Expression.git
+cd Face-Expression
+python -m venv .venv && source .venv/bin/activate      # Python 3.13 was tested
+pip install -r requirements.txt
+python -m pytest -q                                   # smoke tests, then both notebooks (about 20 minutes)
+jupyter lab notebooks/                                # or open the notebooks in Colab with the badges above
+```
+
+Nothing is downloaded: the faces are generated by `src/expression.py` from a seed in a few seconds.
+
+## Contents
+
+| # | Notebook | You will learn | Status |
+|---|---|---|---|
+| 01 | [Synthetic faces and an honest comparison](notebooks/01_synthetic_faces_and_an_honest_comparison.ipynb) | why the faces are drawn by code, an honest split, the 2022 network repaired against a modern one, confusion matrices | ready |
+| 02 | [Grad-CAM: what does the network look at?](notebooks/02_gradcam_what_does_the_network_look_at.ipynb) | Grad-CAM from the formula to the code, heat maps, three checks (pointing, randomisation, occlusion), average maps | ready |
+
+Other folders: [`src/`](src) shared code (`expression.py`; `fer2013.py` loaders for the real data, tested only on tiny synthetic files), [`tests/`](tests) smoke tests (including a Grad-CAM check worked out by hand) and a test that runs every notebook, [`data/`](data) **notes on the data and its terms**, [`legacy/`](legacy) the original 2022 files (untouched) and [`legacy/ABOUT.md`](legacy/ABOUT.md) what I notice in them today, [`assets/`](assets) figures with [credits](assets/CREDITS.md).
+
+## Results so far (synthetic faces; seed 42, CPU, one training run per model)
+
+5,600 training, 700 validation and 1,400 test faces (200 per expression); 7 classes (guessing: 14.3%).
+
+| Model | Parameters | Test accuracy | 95% interval |
+|---|---|---|---|
+| the 2022 network, repaired | 224,391 | 84.8% | 82.8% to 86.6% |
+| a modern network (3 blocks of 2 convolutions, batch norm, global average pooling) | 72,887 | **89.3%** | 87.6% to 90.8% |
+
+The modern network is +4.5 points ahead (paired bootstrap +2.7 to +6.2; ahead in all 2,000 resamples). The common errors: mild expressions taken for neutral, and fear and surprise confused with each other.
+
+**Does Grad-CAM tell the truth? (the region of the mouth and eyebrows covers 11.1% of the picture)**
+
+| Check | 2022 network | Modern network |
+|---|---|---|
+| share of the heat inside the region (chance: 11.1%) | 18.1% | 31.3% |
+| correlation of the maps with those of a model whose last layer was randomised (1 = unchanged) | 0.16 | 0.75 |
+| accuracy lost when the region is hidden / when the same area elsewhere is hidden | 54.7 / 17.4 points | 64.6 / 14.4 points |
+
+<p align="center">
+  <img src="assets/02_checks.png" alt="Left: share of the Grad-CAM heat inside the region, 18% and 31% against a chance level of 11%. Right: accuracy lost when the region is hidden (55 and 65 points) against hiding the same area elsewhere (17 and 14 points)" width="760"><br>
+  <em>The conclusion plot: the networks depend strongly on the mouth and eyebrows (right); their heat maps point there only modestly (left) and for the modern network most of the map survives randomising the last layer: Grad-CAM is a rough guide, not a precise explanation.</em>
+</p>
+
+<p align="center">
+  <img src="assets/02_examples_modern.png" alt="Seven synthetic faces with the Grad-CAM heat map of the modern network and the true region of mouth and eyebrows below" width="760"><br>
+  <em>Grad-CAM of the modern network on synthetic faces (nobody is shown).</em>
+</p>
+
+**What I tried before the notebooks (validation set only).** Three variants of the modern network were compared on the validation set (filters 16-32-64 or 32-64-128, learning rate 0.001 or 0.0005); I kept 16-32-64 with 0.001 and a learning-rate reduction (validation loss 0.247, 72,887 parameters; the wider network reached 0.24 with four times the parameters and twice the time). In a first run of the exploration script, with an earlier version of the modern network (no scheduler, wider), the test accuracy was also printed, so the test faces were seen once during development; the final choice was made on the validation set. I did not repeat with other seeds.
+
+## Then versus now
+
+| | **Then (November 2022, in [`legacy/`](legacy))** | **Now** |
+|---|---|---|
+| Data | FER2013 (real faces from the web; not usable here, see [`data/README.md`](data/README.md)) | synthetic cartoon faces from code; loaders for FER2013 provided and tested on tiny synthetic files only |
+| Face detection | defined (MTCNN) but never called | not needed (the faces are drawn) |
+| Validation | the test set was used as validation set every epoch | independent train / validation / test draws; early stopping on the validation set |
+| Optimiser | `Adam(0.01, decay=0.0008)`; today `decay` is ignored with a warning | learning rate 0.001, reduced when the validation loss stalls (modern network) |
+| Models | one small CNN | the same CNN repaired, and a modern CNN with fewer parameters |
+| Evaluation | accuracy curve only | accuracy with interval, paired bootstrap, per-class recall, confusion matrix |
+| Explainability | none | Grad-CAM, with pointing, randomisation and occlusion checks |
+| Reproducibility | no seed, Windows-only paths | seed 42, smoke tests, CI, runs on a CPU, nothing to download |
+
+See [`legacy/ABOUT.md`](legacy/ABOUT.md) for the evidence behind each line.
+
+## Ethics note: please read
+
+- **Facial expression recognition is a sensitive technology.** A face does not reliably show a feeling, and expression-recognition systems have been criticised for claiming otherwise; see Barrett et al. (2019) in the reading list. A model that labels a face "angry" says something about pixels, not about a person.
+- **This repository shows nobody.** Its faces are cartoons drawn by code, so no real person appears in any figure or notebook, and the Grad-CAM averages could be shown for real faces only as aggregates for the same reason.
+- **The real data is not included** because I could not verify the terms for redistributing FER2013 (and it contains pictures of real people from the web; its labels are noisy: humans reach only about 65% against them, according to its creators). If you use it, get it from its source and follow its terms ([`data/README.md`](data/README.md)).
+- **No fairness claim.** Nothing was measured across ages, skin tones, cultures or cameras, and the synthetic faces cannot do it. Models of this kind can fail unevenly across groups.
+- **Do not use it for decisions about people** (hiring, grading, monitoring, surveillance). This is a teaching project on synthetic data.
+
+## Limitations
+
+- **Synthetic cartoon faces:** the task is far simpler than real photographs, so no accuracy here transfers to real data, and Grad-CAM may behave differently on real faces (where the "true region" is not known, so the pointing test is not available).
+- One data set, one seed per model, 1,400 test faces; the intervals cover only the choice of test faces. The modern network was still improving at its last epoch (25).
+- The "expression region" (mouth and brows) is my own definition; hiding a region with a grey patch creates unusual pictures; the control region may cover eyes, which also carry cues.
+- Only the second convolution (2022 network) or the last convolution (modern network) was used for Grad-CAM, and only the last layer was randomised in check 2; the stronger version of that test (randomising layer by layer) was not run.
+- The loaders for FER2013 (`src/fer2013.py`) were never run on the real data.
+
+## Further reading
+
+- Selvaraju et al. (2017), *Grad-CAM: Visual Explanations from Deep Networks via Gradient-based Localization*, <https://arxiv.org/abs/1610.02391>.
+- Adebayo et al. (2018), *Sanity Checks for Saliency Maps*, <https://arxiv.org/abs/1810.03292> (the randomisation test).
+- Goodfellow et al. (2013), *Challenges in Representation Learning: A report on three machine learning contests*, <https://arxiv.org/abs/1307.0414> (where FER2013 comes from).
+- Barrett, Adolphs, Marsella, Martinez and Pollak (2019), *Emotional Expressions Reconsidered: Challenges to Inferring Emotion From Human Facial Movements*, Psychological Science in the Public Interest 20(1).
+- Wilson (1927), *Probable inference, the law of succession, and statistical inference*, Journal of the American Statistical Association 22 (the interval used for accuracies).
+
+## License
+
+MIT, see [`LICENSE`](LICENSE).
